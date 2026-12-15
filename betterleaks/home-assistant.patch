@@ -1,0 +1,5 @@
+--- upstream.toml
++++ home-assistant.toml
+@@ -5405,0 +5406,2 @@
++|| (filter.matchesAny(attributes["path"], [`(^|/)homeassistant/components/[a-z0-9_]+/strings\.json$`])
++    && filter.matchesAny(finding["secret"], [`^\[%key:common::config_flow::data::password%\]$`]))

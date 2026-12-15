@@ -1,0 +1,12 @@
+# FP-001: OpenClaw's historical translation-memory cache keys.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''(^|/)ui/src/i18n/\.i18n/[a-zA-Z-]+\.tm\.jsonl$''']
+regexTarget = "match"
+regexes = ['''^cache_key":"[a-f0-9]{64}"$''']

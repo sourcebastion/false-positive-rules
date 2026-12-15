@@ -1,0 +1,6 @@
+--- upstream.toml
++++ openclaw.toml
+@@ -5134,0 +5135,3 @@
++|| (filter.matchesAny(attributes["path"], [`(^|/)ui/src/i18n/\.i18n/[a-zA-Z-]+\.tm\.jsonl$`])
++    && filter.matchesAny(finding["secret"], [`^[0-9a-f]{64}$`])
++    && (finding["line"] startsWith (`{"cache_key":"` + finding["secret"] + `","segment_id":`)))
