@@ -30,13 +30,31 @@ finding. Results do not estimate precision or prevalence.
 | MongoDB tutorial with `REPLACE_WITH_YOUR_PASSWORD` | — | mongodb-connection-string | Evaluate with the next case as a single family. |
 | MongoDB tutorial with `YOUR_DATABASE_PASSWORD_HERE` | — | mongodb-connection-string | Retain alerts for literal credentials, including examples copied into application configuration. |
 
-The final four examples are original synthetic cases inspired by the
+The HTTP Basic, Bearer replacement and two MongoDB examples are original synthetic cases inspired by the
 [GitHub supported generic pattern categories](https://docs.github.com/en/enterprise-cloud@latest/code-security/reference/secret-security/supported-secret-scanning-patterns#supported-generic-patterns)
 ([source snapshot](https://github.com/github/docs/blob/4810584fb4e8cbac9a162cda0bdcad0b35de0dea/content/code-security/reference/secret-security/supported-secret-scanning-patterns.md)).
 GitHub lists HTTP Basic and Bearer headers at medium precision and MongoDB
 connection strings at high precision. Those ratings describe GitHub's detectors.
 We tested only the two scanners in the table. The expressions in our tests are
 our own and do not establish how GitHub would handle the examples.
+
+### Context checks inspired by GitGuardian
+
+The [FAQ](https://docs.gitguardian.com/secrets-detection/secrets-detection-engine/frequently_asked_questions#false-positive)
+distinguishes a value that was never a secret from a credential that has
+expired or been revoked. The [validator reference](https://docs.gitguardian.com/secrets-detection/secrets-detection-engine/validation)
+describes assignment, surrounding context and placeholder checks. We used
+those ideas to design three examples. We did not run GitGuardian or use its
+internal expressions.
+
+| Synthetic context | Gitleaks | Betterleaks | Disposition |
+| --- | --- | --- | --- |
+| Sign-in instruction under a `password` translation key | — | generic-password | Verify the message catalog and use as display text. A sentence could also be a passphrase. |
+| JSON Pointer in a field-to-schema map | — | generic-password | Check the consuming format and confirm the pointer resolves to a schema before classifying. |
+| Repeated hexadecimal sequence in an API key example | generic-api-key | — | Review only. A predictable or default value can still grant access. |
+
+The example filenames and regex matches alone establish none of these
+interpretations outside the synthetic fixtures.
 
 ## Reviewing the regexes
 

@@ -53,6 +53,10 @@ CASES = {
         "mongodb://username:REPLACE_WITH_YOUR_PASSWORD@example.org/database", None, MONGO),
     "mongo-here.md": (
         "mongodb://username:YOUR_DATABASE_PASSWORD_HERE@example.org/database", None, MONGO),
+    "en.json": ('{"password":"Sign in with your password"}', None, PASSWORD_RULE),
+    "field-map.json": (
+        '{"password":"#/components/schemas/AccountPassword"}', None, PASSWORD_RULE),
+    "example.json": ('{"api_key":"' + "0123456789abcdef" * 4 + '"}', API_RULE, None),
 }
 
 # Context probes only. Never load these into a scanner configuration.
@@ -85,6 +89,15 @@ PROBES = {
     "mongo-here.md": (
         r'\Amongodb://username:YOUR_DATABASE_PASSWORD_HERE@example\.org/database\Z',
         "mongodb://username:YOUR_DATABASE_PASSWORD_HERE-extra@example.org/database"),
+    "en.json": (
+        r'"password"\s*:\s*"Sign in with your password"',
+        '{"password":"Sign in with your password123"}'),
+    "field-map.json": (
+        r'"password"\s*:\s*"#/components/schemas/AccountPassword"',
+        '{"password":"#/components/schemas/AccountPassword-extra"}'),
+    "example.json": (
+        r'"api_key"\s*:\s*"(?:0123456789abcdef){4}"',
+        '{"api_key":"' + "0123456789abcdef" * 3 + '0123456789abcde0"}'),
 }
 
 
