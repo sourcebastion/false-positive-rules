@@ -56,10 +56,29 @@ internal expressions.
 The example filenames and regex matches alone establish none of these
 interpretations outside the synthetic fixtures.
 
+## References that look like passwords
+
+These five synthetic JSON strings under `password` triggered Betterleaks
+1.10.1 `generic-password` only. The linked sources document the syntax.
+An application could use any of these strings as a literal password, so
+verify how the application reads the field before proposing an exclusion.
+
+| Pattern | Example | What to check |
+| --- | --- | --- |
+| [Azure Key Vault reference](https://learn.microsoft.com/en-us/azure/app-service/app-service-key-vault-references) | `@Microsoft.KeyVault(SecretUri=https://example.vault.azure.net/secrets/database-password/)` | Start here: check the complete wrapper and an App Service setting that resolves it. |
+| [1Password reference](https://developer.1password.com/docs/cli/secret-reference-syntax/) | `op://Engineering/Database/password` | Confirm the template uses secret injection. |
+| [Google Secret Manager version](https://docs.cloud.google.com/secret-manager/docs/access-secret-version) | `projects/123456789012/secrets/payments-db/versions/latest` | Confirm the field expects a resource name. |
+| [Docker secret mount](https://docs.docker.com/engine/swarm/secrets/) | `/run/secrets/postgres_password` | Verify the application reads a file at this path. |
+| [Terraform variable](https://developer.hashicorp.com/terraform/language/expressions/references) | `var.database_admin_password` | Hold: neither scanner flagged the unquoted expression in `main.tf`. |
+
+The test scans each JSON example alone, then adds a synthetic API key
+on the same line and checks both scanners report that key. This establishes
+baseline behavior. These reference examples have no exclusion regexes.
+
 ## Reviewing the regexes
 
 [The test file](tests/candidates.py) includes original context expressions
-for the Betterleaks cases. Each recognizes the synthetic example and rejects
+for selected cases. Each recognizes the synthetic example and rejects
 a contrasting input. They operate on known fixture text; a scanner may expose
 only part of that text. Never use these as global allowlists. A matching
 shape cannot establish that an arbitrary value is safe.

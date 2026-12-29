@@ -1,6 +1,7 @@
 """Reproduce public false-positive reports without installing exceptions."""
 
 import base64
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -13,6 +14,13 @@ HASH = digest("asset")
 HEADER = "curl-auth-header"
 BASIC_EXAMPLE = base64.b64encode(b"username:password").decode("ascii")
 MONGO = "mongodb-connection-string"
+REFERENCES = {
+    "azure.json": "@Microsoft.KeyVault(SecretUri=https://example.vault.azure.net/secrets/database-password/)",
+    "op.json": "op://Engineering/Database/password",
+    "google.json": "projects/123456789012/secrets/payments-db/versions/latest",
+    "docker.json": "/run/secrets/postgres_password",
+    "tf.json": "var.database_admin_password",
+}
 # Fixture, expected Gitleaks detector, expected Betterleaks detector.
 CASES = {
     "cdk.out/Demo.assets.json": (
@@ -57,6 +65,9 @@ CASES = {
     "field-map.json": (
         '{"password":"#/components/schemas/AccountPassword"}', None, PASSWORD_RULE),
     "example.json": ('{"api_key":"' + "0123456789abcdef" * 4 + '"}', API_RULE, None),
+    **{name: (json.dumps({"password": value}), None, PASSWORD_RULE)
+       for name, value in REFERENCES.items()},
+    "main.tf": ("password = var.database_admin_password", None, None),
 }
 
 # Context probes only. Never load these into a scanner configuration.
@@ -138,6 +149,16 @@ def main():
             if observed != expected | {("control.json", API_RULE)}:
                 raise RuntimeError(f"{tool}: review the candidate matrix")
             print(f"PASS {tool}: {len(expected)} of {len(CASES)} examples flagged")
+
+        for name, value in REFERENCES.items():
+            text = json.dumps({"password": value, "api_key": neighbor})
+            (tree / name).write_text(text + "\n")
+        for tool in VERSIONS:
+            hits = scan(tool, tree)
+            for name in REFERENCES:
+                if (name, 1, API_RULE, neighbor) not in hits:
+                    raise RuntimeError(f"{tool}: missing control beside {name}")
+            print(f"PASS {tool}: adjacent controls in {len(REFERENCES)} reference cases")
 
 
 if __name__ == "__main__":
