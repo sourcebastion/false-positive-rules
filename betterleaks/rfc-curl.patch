@@ -1,0 +1,11 @@
+--- upstream.toml
++++ rfc-curl.toml
+@@ -2158,2 +2158,8 @@
+ entropy(finding["secret"]) <= 2.75
++|| (filter.matchesAny(attributes["path"], [`\.md$`])
++    && matchesAny(finding["line"], [
++      `^curl https://example\.com/ -H "Authorization: Basic (?:QWxhZGRpbjpvcGVuIHNlc2FtZQ==|dGVzdDoxMjPCow==)"\r?\n?$`,
++      `^curl https://server\.example\.com/token -H "Authorization: Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW"\r?\n?$`,
++      `^curl https://server\.example\.com/resource -H "Authorization: Bearer mF_9\.B5f-4\.1JqM"\r?\n?$`
++    ]))
+ '''
