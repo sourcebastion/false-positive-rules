@@ -68,14 +68,25 @@ rescan. Updating either scanner requires requalification.
 ## Test
 
 Install the pinned executables on `PATH` and use Python 3.11 or newer.
-Run `make test`, or `python3 tests/check.py` after building. The test generates
+Run `make test` for the complete prerelease suite. The test generates
 synthetic data in a temporary directory and compares each profile to its
 scanner's default findings. It requires the baseline to detect the controls,
 then verifies that only the intended match disappears, including when an API
 key shares the cache line. No live validation is requested.
 
-Expected synthetic results: one match removed per profile, 14 retained for
-Gitleaks and 29 retained for each Betterleaks configuration.
+| Rule | Scanner | Expected removals | Expected retained |
+| --- | --- | ---: | ---: |
+| FP-001 OpenClaw | Gitleaks | 1 | 14 |
+| FP-001 OpenClaw | Betterleaks | 1 | 29 |
+| FP-005a Home Assistant | Betterleaks | 1 | 29 |
+| Experimental RFC curl | Betterleaks | 4 | 44 |
+
+`make test-candidates` checks each of the 17 test-only regexes against
+30 examples and 17 contrasting inputs. Each must match only its intended
+example. Both scanners run on the examples, then again with adjacent
+controls. Each profile must preserve the exact default findings on both
+runs. These fixtures test specific behavior; they cannot estimate accuracy
+across repositories. No candidate regex is installed by these targets.
 
 ## Field measurements
 
