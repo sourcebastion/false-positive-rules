@@ -87,6 +87,26 @@ key beside each example.
 | [Document storage names in BC government schemas](https://github.com/bcgov/business-schemas/blob/023ea1710128fb77fd931c993f2b5cbf0ca258bb/.gitleaks.toml) | `"documentKey":"7f71e68e-3545-4a3c-a793-37db25853aad.pdf"` | Verify the application treats this as an object name. A filename could itself grant access. Never ignore UUIDs or PDF files globally. |
 | [Terraform algorithm selection](https://github.com/gitleaks/gitleaks/issues/1053) | `key_algorithm = "EC_secp384r1"` | Verify the resource schema defines this as an algorithm choice. Keep private key material and arbitrary assignments visible. |
 
+## Go module checksum in a saved diff
+
+[TruffleHog #4631](https://github.com/trufflesecurity/trufflehog/issues/4631)
+reports Go checksum fragments under a different detector. A
+[public Betterleaks configuration](https://github.com/devantler-tech/platform/blob/28794fbfb297472f1a8bc7e7050a6d3a18227420/.betterleaks.toml)
+identifies the saved diff case. We tested a synthetic module path ending in
+`secret`, a version and an `h1:` checksum-shaped value.
+
+| Default directory scan | Gitleaks | Betterleaks |
+| --- | --- | --- |
+| Entry in `go.sum` | — | — |
+| Same entry prefixed with `+` in `module.diff` | generic-api-key | generic-api-key |
+
+The [native file case](https://github.com/gitleaks/gitleaks/issues/1369)
+already produces no alert. Only the saved diff is a candidate. The probe
+checks the whole synthetic addition line; both engines must detect an API
+key on the next line. Verify the patch target and [module checksum](https://go.dev/ref/mod#go-sum-files)
+before classifying a real finding. A diff marker or Base64 shape alone
+is insufficient. This test exercises files on disk, not Git history.
+
 ## Reviewing the regexes
 
 [The test file](tests/candidates.py) includes original context expressions

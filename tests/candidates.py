@@ -11,6 +11,8 @@ from check import API_RULE, ENV, PASSWORD_RULE, VERSIONS, digest, scan
 
 
 HASH = digest("asset")
+MODULE_SUM = base64.b64encode(bytes.fromhex(digest("module"))).decode("ascii")
+MODULE_LINE = f"example.org/demo/secret v1.2.3 h1:{MODULE_SUM}"
 HEADER = "curl-auth-header"
 BASIC_EXAMPLE = base64.b64encode(b"username:password").decode("ascii")
 MONGO = "mongodb-connection-string"
@@ -71,11 +73,16 @@ CASES = {
     "storage.json": (
         '{"documentKey":"7f71e68e-3545-4a3c-a793-37db25853aad.pdf"}', API_RULE, API_RULE),
     "certificate.tf": ('key_algorithm = "EC_secp384r1"', API_RULE, API_RULE),
+    "go.sum": (MODULE_LINE, None, None),
+    "module.diff": ("+" + MODULE_LINE, API_RULE, API_RULE),
 }
 
 # Context probes only. Never load these into a scanner configuration.
 # Each tuple pairs an expression with a near miss it must reject.
 PROBES = {
+    "module.diff": (
+        r'\A\+example\.org/demo/secret v[0-9]+\.[0-9]+\.[0-9]+ h1:[A-Za-z0-9+/]{43}=\Z',
+        f'+api_key = "{MODULE_SUM}"'),
     "storage.json": (
         r'"documentKey"\s*:\s*"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.pdf"',
         CASES["storage.json"][0].replace("documentKey", "api_key")),
@@ -165,8 +172,12 @@ def main():
         (tree / "storage.json").write_text(CASES["storage.json"][0][:-1] + mixed + "\n")
         (tree / "certificate.tf").write_text(
             CASES["certificate.tf"][0] + f'\napi_key = "{neighbor}"\n')
+        (tree / "module.diff").write_text(f'+{MODULE_LINE}\n+api_key = "{neighbor}"\n')
         for tool in VERSIONS:
             hits = scan(tool, tree)
+            if ("module.diff", 2, API_RULE, neighbor) not in hits:
+                raise RuntimeError(f"{tool}: missing control beside module checksum")
+            print(f"PASS {tool}: adjacent diff control")
             for name, line in (("storage.json", 1), ("certificate.tf", 2)):
                 if (name, line, API_RULE, neighbor) not in hits:
                     raise RuntimeError(f"{tool}: missing control beside {name}")
