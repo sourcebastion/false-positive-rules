@@ -1,5 +1,6 @@
 """Reproduce public false-positive reports without installing exceptions."""
 
+import base64
 from pathlib import Path
 import re
 import subprocess
@@ -10,6 +11,8 @@ from check import API_RULE, ENV, PASSWORD_RULE, VERSIONS, digest, scan
 
 HASH = digest("asset")
 HEADER = "curl-auth-header"
+BASIC_EXAMPLE = base64.b64encode(b"username:password").decode("ascii")
+MONGO = "mongodb-connection-string"
 # Fixture, expected Gitleaks detector, expected Betterleaks detector.
 CASES = {
     "cdk.out/Demo.assets.json": (
@@ -40,6 +43,16 @@ CASES = {
         '<section type="App.Core, Version=1.0.0.0, Culture=neutral, '
         'PublicKeyToken=b77a5c561934e089" />', None, None),
     "manual.md": ('api_key = "YOUR_API_KEY_HERE"', None, None),
+    "basic.sh": (
+        f'curl -H "Authorization: Basic {BASIC_EXAMPLE}" https://example.org',
+        HEADER, HEADER),
+    "bearer.sh": (
+        'curl -H "Authorization: Bearer REPLACE_WITH_YOUR_ACCESS_TOKEN" https://example.org',
+        HEADER, HEADER),
+    "mongo-replace.md": (
+        "mongodb://username:REPLACE_WITH_YOUR_PASSWORD@example.org/database", None, MONGO),
+    "mongo-here.md": (
+        "mongodb://username:YOUR_DATABASE_PASSWORD_HERE@example.org/database", None, MONGO),
 }
 
 # Context probes only. Never load these into a scanner configuration.
@@ -60,6 +73,18 @@ PROBES = {
     "package.json": (
         r'"@inquirer/password"\s*:\s*"\^[0-9]+\.[0-9]+\.[0-9]+"',
         '"db_password":"^5.2.2"'),
+    "basic.sh": (
+        rf'"Authorization: Basic {re.escape(BASIC_EXAMPLE)}" https://example\.org\Z',
+        f'"Authorization: Basic {BASIC_EXAMPLE}" https://service.invalid'),
+    "bearer.sh": (
+        r'"Authorization: Bearer REPLACE_WITH_YOUR_ACCESS_TOKEN" https://example\.org\Z',
+        '"Authorization: Bearer REPLACE_WITH_YOUR_ACCESS_TOKEN-extra" https://example.org'),
+    "mongo-replace.md": (
+        r'\Amongodb://username:REPLACE_WITH_YOUR_PASSWORD@example\.org/database\Z',
+        "mongodb://username:REPLACE_WITH_YOUR_PASSWORD@service.invalid/database"),
+    "mongo-here.md": (
+        r'\Amongodb://username:YOUR_DATABASE_PASSWORD_HERE@example\.org/database\Z',
+        "mongodb://username:YOUR_DATABASE_PASSWORD_HERE-extra@example.org/database"),
 }
 
 
