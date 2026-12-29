@@ -25,6 +25,11 @@ Neither profile is intended as a global default.
 
 ### Under evaluation
 
+**RFC curl examples (Betterleaks 1.10.1).** `make test-rfc` builds and tests
+an [experimental filter](betterleaks/rfc-curl.patch) for four published
+authorization examples. It is separate from the released profiles and
+`make all`. See [scope and limitations](CANDIDATES.md#rfc-curl-examples).
+
 See the [candidate patterns and upstream discussions](CANDIDATES.md) for
 reproductions on both pinned scanners. These examples are for review only.
 They do not change the profiles above.

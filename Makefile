@@ -1,7 +1,7 @@
 UPSTREAM := https://raw.githubusercontent.com/betterleaks/betterleaks/v1.10.1/config/betterleaks.toml
 SHA256 := 3489c5044d3a6e5abfd17a381e9de188b6f4fdee49f7f44bae89e2f8932464fa
 
-.PHONY: all test verify
+.PHONY: all test verify test-rfc
 all: build/openclaw.toml build/home-assistant.toml
 
 build/upstream.toml:
@@ -18,5 +18,8 @@ build/%.toml: betterleaks/%.patch verify
 	patch -s -f -o "$@.tmp" build/upstream.toml < "$<"
 	mv "$@.tmp" "$@"
 
-test: all
+test-rfc: build/rfc-curl.toml
+	python3 tests/rfc_curl.py
+
+test: all test-rfc
 	python3 tests/check.py

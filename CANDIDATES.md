@@ -107,6 +107,32 @@ key on the next line. Verify the patch target and [module checksum](https://go.d
 before classifying a real finding. A diff marker or Base64 shape alone
 is insufficient. This test exercises files on disk, not Git history.
 
+## RFC curl examples
+
+`make test-rfc` compares the Betterleaks 1.10.1 default with an independent
+experimental `curl-auth-header` filter. The [fixtures](tests/rfc_curl.py)
+place published header values in synthetic one-line Markdown curl examples:
+
+| Published header | Required HTTPS destination | Examples |
+| --- | --- | --- |
+| [RFC 7617 Basic](https://www.rfc-editor.org/rfc/rfc7617) | `example.com/` | Aladdin and the UTF-8 example |
+| [RFC 6749 Basic](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.3) | `server.example.com/token` | OAuth client authentication |
+| [RFC 6750 Bearer](https://www.rfc-editor.org/rfc/rfc6750#section-2.1) | `server.example.com/resource` | Bearer token |
+
+The rule requires the entire command line, including the literal value,
+header scheme, host and path in a `.md` file. The test requires four removals
+and preserves changed tokens, scripts, lookalike hosts, extra arguments and
+nearby synthetic credentials. An intentional detection test using exactly
+the same Markdown line would also be hidden. Keep the default for such files.
+No commands from the examples are executed.
+
+[IANA reserves example.com](https://www.iana.org/help/example-domains).
+`exmaple.com` is a different name. Neither spelling alone proves a credential
+is harmless. The AWS `EXAMPLE` pair already produced no alert in our offline
+check. Keep the [Azure Storage emulator key](https://learn.microsoft.com/en-us/azure/storage/common/storage-configure-connection-string)
+visible: it can authenticate locally. The RFC access token in a JSON response
+or URL query remains outside this rule.
+
 ## Reviewing the regexes
 
 [The test file](tests/candidates.py) includes original context expressions
