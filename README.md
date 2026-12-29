@@ -4,10 +4,19 @@ Opt-in translation filters for Gitleaks 8.30.1 and Betterleaks 1.10.1.
 Use a profile only if the scanned project uses the corresponding translation
 format. No translation directory or detector is disabled.
 
-| Profile | Detector | Exclusion |
-| --- | --- | --- |
-| FP-001 OpenClaw | `generic-api-key` | Historical translation-memory cache digests in `ui/src/i18n/.i18n/<locale>.tm.jsonl` |
-| FP-005a Home Assistant | Betterleaks `generic-password` | One exact reference to the password display label in `homeassistant/components/<domain>/strings.json` |
+**AI-managed and updated.** SourceBastion uses AI agents to curate the
+catalog, document the evidence and propose updates. Maintainers review changes
+before release; published profiles include reproducible checks.
+
+## False-positive rule catalog
+
+These are the rules shipped in this project. Each applies only when you choose
+the corresponding [opt-in configuration](#use).
+
+| Rule | Supported scanner | Detector | What it filters |
+| --- | --- | --- | --- |
+| **FP-001 · OpenClaw** | [Gitleaks 8.30.1](gitleaks/openclaw.toml), [Betterleaks 1.10.1](betterleaks/openclaw.patch) | `generic-api-key` | Historical translation-memory cache digests in `ui/src/i18n/.i18n/<locale>.tm.jsonl` |
+| **FP-005a · Home Assistant** | [Betterleaks 1.10.1](betterleaks/home-assistant.patch) | `generic-password` | A specific password display-label reference in `homeassistant/components/<domain>/strings.json` |
 
 The cache rule checks the field, path and digest shape, not the digest's
 provenance. A real credential in an indistinguishable field could be hidden.
