@@ -25,6 +25,18 @@ finding. Results do not estimate precision or prevalence.
 | [Translation catalog message ID](https://github.com/mellowmarshall/marscode/issues/626) | generic-api-key | — | Separate from OpenClaw cache values. This sample is a JSON property name. |
 | [.NET assembly public key token](https://github.com/gitleaks/gitleaks/issues/1052) | — | — | No reproduction on this assembly reference. |
 | [Instructional API key assignment](https://github.com/AgentSecOps/SecOpsAgentKit/blob/49182029a702a4a4d0f82e3f7f9df58acdff9159/skills/devsecops/secrets-gitleaks/references/false_positives.md) | — | — | No reproduction on this template value. |
+| HTTP Basic tutorial using encoded `username:password` | curl-auth-header | curl-auth-header | Review only. A default password can be operational. |
+| HTTP Bearer tutorial with `REPLACE_WITH_YOUR_ACCESS_TOKEN` | curl-auth-header | curl-auth-header | Additional variant of the existing bearer placeholder case. |
+| MongoDB tutorial with `REPLACE_WITH_YOUR_PASSWORD` | — | mongodb-connection-string | Evaluate with the next case as a single family. |
+| MongoDB tutorial with `YOUR_DATABASE_PASSWORD_HERE` | — | mongodb-connection-string | Retain alerts for literal credentials, including examples copied into application configuration. |
+
+The final four examples are original synthetic cases inspired by the
+[GitHub supported generic pattern categories](https://docs.github.com/en/enterprise-cloud@latest/code-security/reference/secret-security/supported-secret-scanning-patterns#supported-generic-patterns)
+([source snapshot](https://github.com/github/docs/blob/4810584fb4e8cbac9a162cda0bdcad0b35de0dea/content/code-security/reference/secret-security/supported-secret-scanning-patterns.md)).
+GitHub lists HTTP Basic and Bearer headers at medium precision and MongoDB
+connection strings at high precision. Those ratings describe GitHub's detectors.
+We tested only the two scanners in the table. The expressions in our tests are
+our own and do not establish how GitHub would handle the examples.
 
 ## Reviewing the regexes
 
