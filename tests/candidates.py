@@ -1,0 +1,106 @@
+"""Reproduce public false-positive reports without installing exceptions."""
+
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from check import API_RULE, ENV, PASSWORD_RULE, VERSIONS, digest, scan
+
+
+HASH = digest("asset")
+HEADER = "curl-auth-header"
+# Fixture, expected Gitleaks detector, expected Betterleaks detector.
+CASES = {
+    "cdk.out/Demo.assets.json": (
+        '{"objectKey":"' + HASH + '.zip"}', API_RULE, API_RULE),
+    "Cargo.lock": (
+        '[[package]]\ndependencies = [\n "libcrux-secrets",\n "libcrux-sha3",\n]',
+        API_RULE, API_RULE),
+    "request.sh": (
+        'curl -H "Authorization: Bearer YOUR_API_TOKEN_HERE" https://example.org',
+        HEADER, HEADER),
+    "results.json": (
+        '{\n  "tokenizer/tokenizer.json": "' + HASH + '"\n}', API_RULE, API_RULE),
+    "App.pas": ("Password: WideString;", None, PASSWORD_RULE),
+    "Dialog.dfm": ("object edtPassword: TEdit", None, PASSWORD_RULE),
+    "package.json": (
+        '{"dependencies":{"@inquirer/password":"^5.2.2"}}', None, PASSWORD_RULE),
+    "Types.swift": ("let privateKey: P256.Signing.PrivateKey", API_RULE, None),
+    "Widget.vue": (
+        '<input v-model="anyValWithKeyInside" :followed-by-v2-attr-12="true" />',
+        API_RULE, None),
+    "sample.php": (
+        "$this->load->model(['api_v3_clients', 'api_v3_order_items']);",
+        API_RULE, None),
+    "translations.json": (
+        '{\n "message": "Access token",\n "0123456789abcdef": "Displayed text"\n}',
+        API_RULE, None),
+    "app.config": (
+        '<section type="App.Core, Version=1.0.0.0, Culture=neutral, '
+        'PublicKeyToken=b77a5c561934e089" />', None, None),
+    "manual.md": ('api_key = "YOUR_API_KEY_HERE"', None, None),
+}
+
+# Context probes only. Never load these into a scanner configuration.
+# Each tuple pairs an expression with a near miss it must reject.
+PROBES = {
+    "cdk.out/Demo.assets.json": (
+        r'"objectKey"\s*:\s*"[a-f0-9]{64}\.zip"', f'"api_key":"{HASH}.zip"'),
+    "Cargo.lock": (
+        r'dependencies\s*=\s*\[\s*"libcrux-secrets",\s*"libcrux-sha3",\s*\]',
+        'source = "registry+https://example.org/libcrux-secrets"'),
+    "request.sh": (
+        r'"Authorization: Bearer YOUR_API_TOKEN_HERE"',
+        '"Authorization: Bearer YOUR_API_TOKEN_HERE-extra"'),
+    "results.json": (
+        r'"tokenizer/tokenizer\.json"\s*:\s*"[0-9a-f]{64}"', f'"token":"{HASH}"'),
+    "App.pas": (r'^Password:\s*WideString;$', "Password := 'WideString';"),
+    "Dialog.dfm": (r'^object edtPassword:\s*TEdit$', "Password = 'TEdit'"),
+    "package.json": (
+        r'"@inquirer/password"\s*:\s*"\^[0-9]+\.[0-9]+\.[0-9]+"',
+        '"db_password":"^5.2.2"'),
+}
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = Path(tmp) / "fixtures"
+        for name, (text, _, _) in CASES.items():
+            path = tree / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text + "\n")
+        for name, (pattern, other) in PROBES.items():
+            if not re.search(pattern, CASES[name][0]) or re.search(pattern, other):
+                raise RuntimeError(f"Unexpected context match: {name}")
+
+        # Keep a synthetic credential next to a benign object name on one line.
+        neighbor = digest("neighbor")
+        mixed = ',"api_key":"' + neighbor + '"}'
+        mixed_path = "cdk.out/Mixed.assets.json"
+        text = CASES["cdk.out/Demo.assets.json"][0][:-1] + mixed
+        (tree / mixed_path).write_text(text + "\n")
+        match = re.search(PROBES["cdk.out/Demo.assets.json"][0], text)
+        if not match or match.end() > text.index(mixed):
+            raise RuntimeError("Asset probe crossed the field boundary")
+
+        # A positive control ensures an empty or skipped scan cannot pass.
+        (tree / "control.json").write_text('{"api_key":"' + HASH + '"}\n')
+        for tool, column in (("gitleaks", 1), ("betterleaks", 2)):
+            version = subprocess.check_output([tool, "version"], env=ENV, text=True)
+            if version.strip() != VERSIONS[tool]:
+                raise RuntimeError(f"Expected {tool} {VERSIONS[tool]}")
+            hits = scan(tool, tree)
+            if ("control.json", 1, API_RULE, HASH) not in hits:
+                raise RuntimeError(f"{tool}: missing synthetic control")
+            if (mixed_path, 1, API_RULE, neighbor) not in hits:
+                raise RuntimeError(f"{tool}: missing adjacent synthetic control")
+            observed = {(name, rule) for name, _, rule, _ in hits if name != mixed_path}
+            expected = {(name, row[column]) for name, row in CASES.items() if row[column]}
+            if observed != expected | {("control.json", API_RULE)}:
+                raise RuntimeError(f"{tool}: review the candidate matrix")
+            print(f"PASS {tool}: {len(expected)} of {len(CASES)} examples flagged")
+
+
+if __name__ == "__main__":
+    main()

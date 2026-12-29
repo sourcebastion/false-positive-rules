@@ -23,6 +23,12 @@ provenance. A real credential in an indistinguishable field could be hidden.
 The reference rule does not suppress other labels or environment variables.
 Neither profile is intended as a global default.
 
+### Under evaluation
+
+See the [candidate patterns and upstream discussions](CANDIDATES.md) for
+reproductions on both pinned scanners. These examples are for review only.
+They do not change the profiles above.
+
 ## Use
 
 From a checkout of this project, set `TARGET` to the absolute path of
