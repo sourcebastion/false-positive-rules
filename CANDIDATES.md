@@ -75,6 +75,18 @@ The test scans each JSON example alone, then adds a synthetic API key
 on the same line and checks both scanners report that key. This establishes
 baseline behavior. These reference examples have no exclusion regexes.
 
+## Metadata mistaken for API keys
+
+Both pinned defaults report `generic-api-key` for these examples. The
+test-only expressions check the field as well as the value and reject the
+same value under `api_key`. Both scanners must also detect a synthetic API
+key beside each example.
+
+| Lead | Synthetic example | Limit |
+| --- | --- | --- |
+| [Document storage names in BC government schemas](https://github.com/bcgov/business-schemas/blob/023ea1710128fb77fd931c993f2b5cbf0ca258bb/.gitleaks.toml) | `"documentKey":"7f71e68e-3545-4a3c-a793-37db25853aad.pdf"` | Verify the application treats this as an object name. A filename could itself grant access. Never ignore UUIDs or PDF files globally. |
+| [Terraform algorithm selection](https://github.com/gitleaks/gitleaks/issues/1053) | `key_algorithm = "EC_secp384r1"` | Verify the resource schema defines this as an algorithm choice. Keep private key material and arbitrary assignments visible. |
+
 ## Reviewing the regexes
 
 [The test file](tests/candidates.py) includes original context expressions

@@ -68,11 +68,20 @@ CASES = {
     **{name: (json.dumps({"password": value}), None, PASSWORD_RULE)
        for name, value in REFERENCES.items()},
     "main.tf": ("password = var.database_admin_password", None, None),
+    "storage.json": (
+        '{"documentKey":"7f71e68e-3545-4a3c-a793-37db25853aad.pdf"}', API_RULE, API_RULE),
+    "certificate.tf": ('key_algorithm = "EC_secp384r1"', API_RULE, API_RULE),
 }
 
 # Context probes only. Never load these into a scanner configuration.
 # Each tuple pairs an expression with a near miss it must reject.
 PROBES = {
+    "storage.json": (
+        r'"documentKey"\s*:\s*"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.pdf"',
+        CASES["storage.json"][0].replace("documentKey", "api_key")),
+    "certificate.tf": (
+        r'^key_algorithm[ \t]*=[ \t]*"EC_secp384r1"$',
+        'api_key = "EC_secp384r1"'),
     "cdk.out/Demo.assets.json": (
         r'"objectKey"\s*:\s*"[a-f0-9]{64}\.zip"', f'"api_key":"{HASH}.zip"'),
     "Cargo.lock": (
@@ -153,8 +162,15 @@ def main():
         for name, value in REFERENCES.items():
             text = json.dumps({"password": value, "api_key": neighbor})
             (tree / name).write_text(text + "\n")
+        (tree / "storage.json").write_text(CASES["storage.json"][0][:-1] + mixed + "\n")
+        (tree / "certificate.tf").write_text(
+            CASES["certificate.tf"][0] + f'\napi_key = "{neighbor}"\n')
         for tool in VERSIONS:
             hits = scan(tool, tree)
+            for name, line in (("storage.json", 1), ("certificate.tf", 2)):
+                if (name, line, API_RULE, neighbor) not in hits:
+                    raise RuntimeError(f"{tool}: missing control beside {name}")
+            print(f"PASS {tool}: both metadata controls")
             for name in REFERENCES:
                 if (name, 1, API_RULE, neighbor) not in hits:
                     raise RuntimeError(f"{tool}: missing control beside {name}")
