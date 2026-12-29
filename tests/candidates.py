@@ -1,5 +1,6 @@
 """Reproduce public false-positive reports without installing exceptions."""
 
+import argparse
 import base64
 import json
 from pathlib import Path
@@ -128,17 +129,31 @@ PROBES = {
 }
 
 
+def check_probes():
+    # Each probe has exactly one intended fixture. Check every other
+    # example and every contrasting input for accidental overlap.
+    for name, (pattern, _) in PROBES.items():
+        probe = re.compile(pattern)
+        matched = {path for path, (text, _, _) in CASES.items() if probe.search(text)}
+        if matched != {name}:
+            raise RuntimeError(f"{name}: unexpected matches {sorted(matched)}")
+        for path, (_, contrast) in PROBES.items():
+            if probe.search(contrast):
+                raise RuntimeError(f"{name}: matched contrast for {path}")
+        print(f"PASS probe {name}: target only, {len(PROBES)} contrasts rejected")
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--profiles", action="store_true", help="compare built profiles")
+    args = parser.parse_args()
+    check_probes()
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "fixtures"
         for name, (text, _, _) in CASES.items():
             path = tree / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text + "\n")
-        for name, (pattern, other) in PROBES.items():
-            if not re.search(pattern, CASES[name][0]) or re.search(pattern, other):
-                raise RuntimeError(f"Unexpected context match: {name}")
-
         # Keep a synthetic credential next to a benign object name on one line.
         neighbor = digest("neighbor")
         mixed = ',"api_key":"' + neighbor + '"}'
@@ -165,6 +180,8 @@ def main():
             if observed != expected | {("control.json", API_RULE)}:
                 raise RuntimeError(f"{tool}: review the candidate matrix")
             print(f"PASS {tool}: {len(expected)} of {len(CASES)} examples flagged")
+            if args.profiles:
+                check_profile_isolation(tool, tree, hits)
 
         for name, value in REFERENCES.items():
             text = json.dumps({"password": value, "api_key": neighbor})
@@ -186,6 +203,21 @@ def main():
                 if (name, 1, API_RULE, neighbor) not in hits:
                     raise RuntimeError(f"{tool}: missing control beside {name}")
             print(f"PASS {tool}: adjacent controls in {len(REFERENCES)} reference cases")
+            if args.profiles:
+                check_profile_isolation(tool, tree, hits)
+
+
+def check_profile_isolation(tool, tree, baseline):
+    """No opt-in profile should change any candidate or its nearby controls."""
+    profiles = {
+        "gitleaks": ["gitleaks/openclaw.toml"],
+        "betterleaks": ["build/openclaw.toml", "build/home-assistant.toml",
+                        "build/rfc-curl.toml"],
+    }
+    for config in profiles[tool]:
+        if scan(tool, tree, config) != baseline:
+            raise RuntimeError(f"{config}: changed unrelated candidate findings")
+        print(f"PASS {config}: unchanged findings on {len(CASES)} candidates")
 
 
 if __name__ == "__main__":
